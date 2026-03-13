@@ -115,7 +115,7 @@ const SearchResults = () => {
 
       const response = await fetch(
         `${import.meta.env.VITE_API_URL}/api/search?${params}`,
-        { headers: { Authorization: `Bearer ${token}` } }
+        { headers: { Authorization: `Bearer ${token}`, 'ngrok-skip-browser-warning': 'true' } }
       )
 
       const data = await response.json()

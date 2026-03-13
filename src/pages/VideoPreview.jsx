@@ -74,7 +74,7 @@ const VideoPreview = () => {
         const { data: { session } } = await supabase.auth.getSession()
         const res = await fetch(
           `${import.meta.env.VITE_API_URL}/api/video-info/${id}`,
-          { headers: { Authorization: `Bearer ${session?.access_token}` } }
+          { headers: { Authorization: `Bearer ${session?.access_token}`, 'ngrok-skip-browser-warning': 'true' } }
         )
         if (res.ok) setVideoInfo(await res.json())
       } catch (err) {
@@ -100,7 +100,7 @@ const VideoPreview = () => {
         const relatedQuery = clipData.title.split(" ").slice(0, 4).join(" ")
         const response = await fetch(
           `${import.meta.env.VITE_API_URL}/api/search?q=${encodeURIComponent(relatedQuery)}&maxResults=5`,
-          { headers: { Authorization: `Bearer ${session?.access_token}` } }
+          { headers: { Authorization: `Bearer ${session?.access_token}`, 'ngrok-skip-browser-warning': 'true' } }
         )
         if (response.ok) {
           const data = await response.json()
@@ -125,7 +125,7 @@ const VideoPreview = () => {
       const { data: { session } } = await supabase.auth.getSession()
       const response = await fetch(
         `${import.meta.env.VITE_API_URL}/api/download/${id}?quality=${dlQuality}`,
-        { headers: { Authorization: `Bearer ${session?.access_token}` } }
+        { headers: { Authorization: `Bearer ${session?.access_token}`, 'ngrok-skip-browser-warning': 'true' } }
       )
       if (!response.ok) {
         const err = await response.json()

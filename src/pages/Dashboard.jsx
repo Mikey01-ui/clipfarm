@@ -88,7 +88,7 @@ const Dashboard = () => {
         const { data: { session } } = await supabase.auth.getSession()
         const response = await fetch(
           `${import.meta.env.VITE_API_URL}/api/search?q=anime+edit+4k&maxResults=4`,
-          { headers: { Authorization: `Bearer ${session?.access_token}` } }
+          { headers: { Authorization: `Bearer ${session?.access_token}`, 'ngrok-skip-browser-warning': 'true' } }
         )
         if (response.ok) {
           const data = await response.json()
