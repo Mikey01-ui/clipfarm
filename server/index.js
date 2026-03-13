@@ -8,6 +8,7 @@ import { tmpdir } from "os"
 import { join } from "path"
 import { createClient } from "@supabase/supabase-js"
 import nodemailer from "nodemailer"
+import ffmpegInstaller from "@ffmpeg-installer/ffmpeg"
 
 dotenv.config()
 
@@ -374,6 +375,7 @@ app.get("/api/download/:id", requireAuth, (req, res) => {
   const ytdlp = spawn("yt-dlp", [
     "-f", format,
     "--merge-output-format", "mp4",
+    "--ffmpeg-location", ffmpegInstaller.path,
     "--postprocessor-args", "ffmpeg:-movflags +faststart",
     "--no-playlist",
     "-o", tmpFile,
