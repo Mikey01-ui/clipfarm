@@ -175,7 +175,12 @@ app.get("/api/search", requireAuth, async (req, res) => {
 
     // Use cookies if available (bypasses bot detection on cloud IPs)
     const cookiesPath = "/etc/secrets/yt-dlp-cookies.txt"
-    if (existsSync(cookiesPath)) ytArgs.push("--cookies", cookiesPath)
+    const writableCookiesPath = join(tmpdir(), "yt-dlp-cookies.txt")
+    if (existsSync(cookiesPath)) {
+      const { copyFileSync } = await import("fs")
+      if (!existsSync(writableCookiesPath)) copyFileSync(cookiesPath, writableCookiesPath)
+      ytArgs.push("--cookies", writableCookiesPath)
+    }
 
     const ytdlp = spawn("yt-dlp", ytArgs)
 
@@ -389,9 +394,12 @@ app.get("/api/download/:id", requireAuth, (req, res) => {
     "-o", tmpFile,
   ]
   // Use cookies if available (needed on cloud servers to bypass bot detection)
+  const writableCookies = join(tmpdir(), "yt-dlp-cookies.txt")
   if (existsSync(cookiesFile)) {
     console.log("Using cookies file:", cookiesFile)
-    ytdlpArgs.push("--cookies", cookiesFile)
+    const { copyFileSync } = await import("fs")
+    copyFileSync(cookiesFile, writableCookies)
+    ytdlpArgs.push("--cookies", writableCookies)
   } else {
     console.log("No cookies file found at:", cookiesFile)
   }
