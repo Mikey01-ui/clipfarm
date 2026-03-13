@@ -171,6 +171,11 @@ app.get("/api/search", requireAuth, async (req, res) => {
     else if (videoDuration === "medium") ytArgs.push("--match-filter", "duration >= 240 & duration <= 1200")
     else if (videoDuration === "long")   ytArgs.push("--match-filter", "duration > 1200")
 
+    // Use cookies if available (bypasses bot detection on cloud IPs)
+    const { existsSync: exists } = await import("fs")
+    const cookiesPath = "/etc/secrets/yt-dlp-cookies.txt"
+    if (exists(cookiesPath)) ytArgs.push("--cookies", cookiesPath)
+
     const ytdlp = spawn("yt-dlp", ytArgs)
 
     let raw = ""
@@ -371,16 +376,25 @@ app.get("/api/download/:id", requireAuth, (req, res) => {
   const tmpFile = join(tmpdir(), `clipfarm-${id}-${Date.now()}.mp4`)
 
   console.log(`Download: ${id} @ ${quality} → ${tmpFile}`)
+  console.log(`ffmpeg path: ${ffmpegStatic}`)
 
-  const ytdlp = spawn("yt-dlp", [
+  const cookiesFile = "/etc/yt-dlp-cookies.txt"
+  const ytdlpArgs = [
     "-f", format,
     "--merge-output-format", "mp4",
     "--ffmpeg-location", ffmpegStatic,
     "--postprocessor-args", "ffmpeg:-movflags +faststart",
     "--no-playlist",
     "-o", tmpFile,
-    url
-  ])
+  ]
+  // Use cookies if available (needed on cloud servers to bypass bot detection)
+  try {
+    const { existsSync } = await import("fs")
+    if (existsSync(cookiesFile)) ytdlpArgs.push("--cookies", cookiesFile)
+  } catch {}
+  ytdlpArgs.push(url)
+
+  const ytdlp = spawn("yt-dlp", ytdlpArgs)
 
   ytdlp.stderr.on("data", chunk => {
     const line = chunk.toString().trim()
@@ -394,8 +408,8 @@ app.get("/api/download/:id", requireAuth, (req, res) => {
 
   ytdlp.on("close", (code) => {
     if (code !== 0) {
-      console.warn(`yt-dlp exited ${code}`)
-      if (!res.headersSent) return res.status(500).json({ error: "Download failed" })
+      console.error(`yt-dlp exited with code ${code}`)
+      if (!res.headersSent) return res.status(500).json({ error: `Download failed (yt-dlp exit ${code})` })
       return
     }
 
