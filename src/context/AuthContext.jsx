@@ -45,6 +45,12 @@ export const AuthProvider = ({ children }) => {
   useEffect(() => {
     let mounted = true
 
+    if (!supabase) {
+      console.error("Supabase not initialised — check VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY env vars")
+      setLoading(false)
+      return
+    }
+
     // Safety net — if the entire auth init takes more than 4s, unblock the UI
     const authTimeout = setTimeout(() => {
       if (mounted) {
