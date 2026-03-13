@@ -3,12 +3,14 @@ import cors from "cors"
 import dotenv from "dotenv"
 import axios from "axios"
 import { spawn } from "child_process"
-import { createReadStream, unlink } from "fs"
+import { createReadStream, unlink, existsSync } from "fs"
 import { tmpdir } from "os"
 import { join } from "path"
 import { createClient } from "@supabase/supabase-js"
 import nodemailer from "nodemailer"
-import ffmpegStatic from "ffmpeg-static"
+import { createRequire } from "module"
+const require = createRequire(import.meta.url)
+const ffmpegStatic = require("ffmpeg-static")
 
 dotenv.config()
 
@@ -172,9 +174,8 @@ app.get("/api/search", requireAuth, async (req, res) => {
     else if (videoDuration === "long")   ytArgs.push("--match-filter", "duration > 1200")
 
     // Use cookies if available (bypasses bot detection on cloud IPs)
-    const { existsSync: exists } = await import("fs")
     const cookiesPath = "/etc/secrets/yt-dlp-cookies.txt"
-    if (exists(cookiesPath)) ytArgs.push("--cookies", cookiesPath)
+    if (existsSync(cookiesPath)) ytArgs.push("--cookies", cookiesPath)
 
     const ytdlp = spawn("yt-dlp", ytArgs)
 
@@ -378,7 +379,7 @@ app.get("/api/download/:id", requireAuth, (req, res) => {
   console.log(`Download: ${id} @ ${quality} → ${tmpFile}`)
   console.log(`ffmpeg path: ${ffmpegStatic}`)
 
-  const cookiesFile = "/etc/yt-dlp-cookies.txt"
+  const cookiesFile = "/etc/secrets/yt-dlp-cookies.txt"
   const ytdlpArgs = [
     "-f", format,
     "--merge-output-format", "mp4",
@@ -388,10 +389,12 @@ app.get("/api/download/:id", requireAuth, (req, res) => {
     "-o", tmpFile,
   ]
   // Use cookies if available (needed on cloud servers to bypass bot detection)
-  try {
-    const { existsSync } = await import("fs")
-    if (existsSync(cookiesFile)) ytdlpArgs.push("--cookies", cookiesFile)
-  } catch {}
+  if (existsSync(cookiesFile)) {
+    console.log("Using cookies file:", cookiesFile)
+    ytdlpArgs.push("--cookies", cookiesFile)
+  } else {
+    console.log("No cookies file found at:", cookiesFile)
+  }
   ytdlpArgs.push(url)
 
   const ytdlp = spawn("yt-dlp", ytdlpArgs)
