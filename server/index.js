@@ -1,0 +1,454 @@
+import express from "express"
+import cors from "cors"
+import dotenv from "dotenv"
+import axios from "axios"
+import { spawn } from "child_process"
+import { createReadStream, unlink } from "fs"
+import { tmpdir } from "os"
+import { join } from "path"
+import { createClient } from "@supabase/supabase-js"
+import nodemailer from "nodemailer"
+
+dotenv.config()
+
+const app  = express()
+const PORT = process.env.PORT || 3001
+
+const supabase = createClient(
+  process.env.SUPABASE_URL,
+  process.env.SUPABASE_SERVICE_KEY
+)
+
+app.use(cors({
+  origin: (origin, callback) => {
+    const allowed =
+      !origin ||
+      /^http:\/\/localhost(:\d+)?$/.test(origin) ||
+      /\.vercel\.app$/.test(origin) ||
+      origin === "https://clipfarm.ai" ||
+      (process.env.FRONTEND_URL && origin === process.env.FRONTEND_URL)
+    allowed ? callback(null, true) : callback(new Error("Not allowed by CORS"))
+  }
+}))
+app.use(express.json())
+
+// ── Middleware ────────────────────────────────────────────
+
+const requireAuth = async (req, res, next) => {
+  const authHeader = req.headers.authorization
+  console.log("Auth header:", authHeader ? "present" : "missing")
+  const token = authHeader?.replace("Bearer ", "")
+  if (!token) return res.status(401).json({ error: "No token provided" })
+  const { data: { user }, error } = await supabase.auth.getUser(token)
+  console.log("Auth result:", user ? "valid" : error?.message)
+  if (error || !user) return res.status(401).json({ error: "Invalid token" })
+  req.user = user
+  next()
+}
+
+const requireAdmin = async (req, res, next) => {
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("role")
+    .eq("id", req.user.id)
+    .single()
+  if (profile?.role !== "admin") {
+    return res.status(403).json({ error: "Admin access required" })
+  }
+  next()
+}
+
+// ── Vimeo helpers ─────────────────────────────────────────
+
+const vimeoHeaders = () => ({
+  Authorization: `Bearer ${process.env.VIMEO_ACCESS_TOKEN}`,
+  Accept: "application/vnd.vimeo.*+json;version=3.4"
+})
+
+const secondsToISO = (totalSeconds) => {
+  const h = Math.floor(totalSeconds / 3600)
+  const m = Math.floor((totalSeconds % 3600) / 60)
+  const s = totalSeconds % 60
+  if (h > 0) return `PT${h}H${m}M${s}S`
+  return `PT${m}M${s}S`
+}
+
+const mapVimeoVideo = (video) => {
+  const videoId = video.uri.replace("/videos/", "")
+  return {
+    id: videoId,
+    title: video.name,
+    channel: video.user?.name || "",
+    thumbnail: video.pictures?.sizes?.[3]?.link || video.pictures?.sizes?.[2]?.link || "",
+    publishedAt: video.created_time,
+    views: video.stats?.plays || 0,
+    duration: secondsToISO(video.duration || 0),
+    definition: (video.width || 0) >= 1080 ? "hd" : "sd",
+    platform: "Vimeo",
+    embedUrl: `https://player.vimeo.com/video/${videoId}`
+  }
+}
+
+// ── Routes ────────────────────────────────────────────────
+
+app.get("/health", (req, res) => {
+  res.json({ status: "ok", app: "clipfarm.ai" })
+})
+
+app.get("/api/me", requireAuth, async (req, res) => {
+  const { data, error } = await supabase
+    .from("profiles")
+    .select("*")
+    .eq("id", req.user.id)
+    .single()
+  if (error) return res.status(404).json({ error: "Profile not found" })
+  res.json(data)
+})
+
+// ── Search (YouTube + Vimeo) ──────────────────────────────
+
+app.get("/api/search", requireAuth, async (req, res) => {
+  const { q, maxResults = 12, videoDuration, videoDefinition, platform = "youtube" } = req.query
+
+  if (!q) return res.status(400).json({ error: "Query is required" })
+
+  try {
+    // ── Vimeo ─────────────────────────────────────────────
+    if (platform === "vimeo") {
+      console.log("Vimeo search:", q)
+
+      try {
+        const vimeoResponse = await axios.get("https://api.vimeo.com/videos", {
+          headers: {
+            Authorization: `Bearer ${process.env.VIMEO_ACCESS_TOKEN}`,
+            Accept: "application/vnd.vimeo.*+json;version=3.4"
+          },
+          params: {
+            query:     q,
+            per_page:  maxResults,
+            sort:      "relevant",
+            direction: "desc",
+            filter:    "playable"
+          }
+        })
+
+        const results = (vimeoResponse.data.data || []).map(mapVimeoVideo)
+
+        return res.json({
+          results,
+          totalResults: vimeoResponse.data.total || results.length,
+          query: q
+        })
+      } catch (error) {
+        console.error("Vimeo error:", error.response?.data || error.message)
+        const vimeoMsg = error.response?.data?.error || error.message || "Vimeo search failed"
+        const statusCode = error.response?.status || 500
+        return res.status(statusCode).json({
+          error: "Search failed",
+          details: vimeoMsg
+        })
+      }
+    }
+
+    // ── YouTube — scraped via yt-dlp (no API key, no quota) ──
+    console.log(`YouTube search (yt-dlp): "${q}"`)
+
+    const count  = parseInt(maxResults) || 12
+    const search = `ytsearch${count}:${q}`
+
+    const ytArgs = [
+      search,
+      "--dump-json",
+      "--no-download",
+      "--flat-playlist",
+      "--no-warnings",
+      "--quiet"
+    ]
+
+    // Duration filter (yt-dlp match-filter uses seconds)
+    if (videoDuration === "short")       ytArgs.push("--match-filter", "duration < 240")
+    else if (videoDuration === "medium") ytArgs.push("--match-filter", "duration >= 240 & duration <= 1200")
+    else if (videoDuration === "long")   ytArgs.push("--match-filter", "duration > 1200")
+
+    const ytdlp = spawn("yt-dlp", ytArgs)
+
+    let raw = ""
+    let errRaw = ""
+
+    ytdlp.stdout.on("data", chunk => { raw += chunk.toString() })
+    ytdlp.stderr.on("data", chunk => { errRaw += chunk.toString() })
+
+    ytdlp.on("error", () => {
+      res.status(500).json({ error: "yt-dlp not found. Run: brew install yt-dlp" })
+    })
+
+    ytdlp.on("close", (code) => {
+      if (code !== 0 && !raw.trim()) {
+        console.error("yt-dlp search error:", errRaw)
+        return res.status(500).json({ error: "Search failed", details: errRaw || "yt-dlp exited with error" })
+      }
+
+      const results = raw.trim().split("\n")
+        .filter(Boolean)
+        .map(line => {
+          try {
+            const v = JSON.parse(line)
+            const totalSecs = v.duration || 0
+            const h = Math.floor(totalSecs / 3600)
+            const m = Math.floor((totalSecs % 3600) / 60)
+            const s = totalSecs % 60
+            const isoDuration = h > 0 ? `PT${h}H${m}M${s}S` : `PT${m}M${s}S`
+
+            // yt-dlp returns thumbnails array sorted smallest→largest; pick last (highest res)
+            const thumbs = v.thumbnails || []
+            const thumbnail = thumbs.length
+              ? thumbs[thumbs.length - 1].url
+              : `https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`
+
+            // Guess definition from thumbnail URL or height if available
+            const height = v.height || (thumbs[thumbs.length - 1]?.height) || 0
+            const definition = height >= 720 ? "hd" : "sd"
+
+            return {
+              id:          v.id,
+              title:       v.title       || "",
+              channel:     v.uploader    || v.channel || "",
+              thumbnail,
+              publishedAt: v.upload_date || "",
+              views:       v.view_count  || 0,
+              duration:    isoDuration,
+              definition,
+              platform:    "YouTube",
+              embedUrl:    `https://www.youtube.com/embed/${v.id}`
+            }
+          } catch {
+            return null
+          }
+        })
+        .filter(Boolean)
+
+      res.json({ results, totalResults: results.length, query: q })
+    })
+
+  } catch (error) {
+    console.error("Search error:", error)
+    res.status(500).json({
+      error: "Search failed",
+      details: error.message
+    })
+  }
+})
+
+// ── Single video details ──────────────────────────────────
+
+app.get("/api/video/:id", requireAuth, async (req, res) => {
+  const { id }    = req.params
+  const isVimeo   = /^\d+$/.test(id)
+
+  try {
+    if (isVimeo) {
+      const response = await axios.get(`https://api.vimeo.com/videos/${id}`, {
+        headers: vimeoHeaders()
+      })
+      return res.json(mapVimeoVideo(response.data))
+    }
+
+    // YouTube
+    const response = await axios.get(
+      "https://www.googleapis.com/youtube/v3/videos",
+      {
+        params: {
+          key:  process.env.YOUTUBE_API_KEY,
+          id,
+          part: "snippet,statistics,contentDetails"
+        }
+      }
+    )
+
+    const video = response.data.items[0]
+    if (!video) return res.status(404).json({ error: "Video not found" })
+
+    res.json({
+      id:          video.id,
+      title:       video.snippet.title,
+      channel:     video.snippet.channelTitle,
+      thumbnail:   video.snippet.thumbnails.maxres?.url || video.snippet.thumbnails.high.url,
+      views:       parseInt(video.statistics.viewCount || 0),
+      duration:    video.contentDetails.duration,
+      definition:  video.contentDetails.definition,
+      publishedAt: video.snippet.publishedAt,
+      platform:    "YouTube",
+      embedUrl:    `https://www.youtube.com/embed/${id}`
+    })
+
+  } catch (error) {
+    console.error("Video fetch error:", error.response?.data || error)
+    res.status(500).json({ error: "Failed to fetch video" })
+  }
+})
+
+// ── Video info (full metadata via yt-dlp) ─────────────────
+
+app.get("/api/video-info/:id", requireAuth, (req, res) => {
+  const { id }    = req.params
+  const isVimeoId = /^\d+$/.test(id)
+
+  if (isVimeoId) return res.status(400).json({ error: "Vimeo not supported here." })
+
+  const ytdlp = spawn("yt-dlp", [
+    `https://www.youtube.com/watch?v=${id}`,
+    "--dump-json",
+    "--no-download",
+    "--no-warnings",
+    "--quiet"
+  ])
+
+  let raw = ""
+  ytdlp.stdout.on("data", chunk => { raw += chunk.toString() })
+  ytdlp.stderr.on("data", chunk => { /* suppress */ })
+
+  ytdlp.on("error", () => res.status(500).json({ error: "yt-dlp not found" }))
+
+  ytdlp.on("close", () => {
+    try {
+      const info    = JSON.parse(raw)
+      const formats = (info.formats || []).filter(f => f.vcodec && f.vcodec !== "none")
+      const best    = formats.sort((a, b) => (b.height || 0) - (a.height || 0))[0] || {}
+
+      const w = info.width  || best.width  || null
+      const h = info.height || best.height || null
+
+      const aspectLabel = (w && h)
+        ? (() => {
+            const gcd = (a, b) => b === 0 ? a : gcd(b, a % b)
+            const d   = gcd(w, h)
+            return `${w / d}:${h / d}`
+          })()
+        : null
+
+      res.json({
+        width:       w,
+        height:      h,
+        aspectRatio: aspectLabel,
+        fps:         info.fps      || best.fps    || null,
+        vcodec:      (info.vcodec  || best.vcodec || "").split(".")[0],  // strip profile suffix
+        acodec:      (info.acodec  || best.acodec || "").split(".")[0],
+        tbr:         info.tbr      ? Math.round(info.tbr)   : null,
+        vbr:         best.vbr      ? Math.round(best.vbr)   : null,
+        uploadDate:  info.upload_date  || null,
+        viewCount:   info.view_count   || null,
+        likeCount:   info.like_count   || null,
+        description: info.description  ? info.description.slice(0, 300) : null,
+      })
+    } catch {
+      res.status(500).json({ error: "Failed to parse video info" })
+    }
+  })
+})
+
+// ── Download (YouTube only via yt-dlp) ───────────────────
+// Writes to a temp file first so ffmpeg can apply -movflags +faststart,
+// which moves the moov atom to the front — required for QuickTime / Safari.
+
+app.get("/api/download/:id", requireAuth, (req, res) => {
+  const { id }    = req.params
+  const quality   = req.query.quality || "1080"
+  const isVimeoId = /^\d+$/.test(id)
+
+  if (isVimeoId) {
+    return res.status(400).json({ error: "Download is only supported for YouTube videos." })
+  }
+
+  const formatMap = {
+    "720":  "bestvideo[height<=720][ext=mp4]+bestaudio[ext=m4a]/best[height<=720][ext=mp4]/best",
+    "1080": "bestvideo[height<=1080][ext=mp4]+bestaudio[ext=m4a]/best[height<=1080][ext=mp4]/best",
+    "best": "bestvideo[ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]/best",
+  }
+
+  const format  = formatMap[quality] || formatMap["1080"]
+  const url     = `https://www.youtube.com/watch?v=${id}`
+  const tmpFile = join(tmpdir(), `clipfarm-${id}-${Date.now()}.mp4`)
+
+  console.log(`Download: ${id} @ ${quality} → ${tmpFile}`)
+
+  const ytdlp = spawn("yt-dlp", [
+    "-f", format,
+    "--merge-output-format", "mp4",
+    "--postprocessor-args", "ffmpeg:-movflags +faststart",
+    "--no-playlist",
+    "-o", tmpFile,
+    url
+  ])
+
+  ytdlp.stderr.on("data", chunk => {
+    const line = chunk.toString().trim()
+    if (line) console.log("yt-dlp:", line)
+  })
+
+  ytdlp.on("error", (err) => {
+    console.error("yt-dlp error:", err.message)
+    if (!res.headersSent) res.status(500).json({ error: "yt-dlp not found. Run: brew install yt-dlp" })
+  })
+
+  ytdlp.on("close", (code) => {
+    if (code !== 0) {
+      console.warn(`yt-dlp exited ${code}`)
+      if (!res.headersSent) return res.status(500).json({ error: "Download failed" })
+      return
+    }
+
+    res.setHeader("Content-Disposition", `attachment; filename="clipfarm-${id}-${quality}.mp4"`)
+    res.setHeader("Content-Type", "video/mp4")
+
+    const stream = createReadStream(tmpFile)
+    stream.pipe(res)
+    stream.on("close", () => unlink(tmpFile, () => {}))
+    stream.on("error", () => { if (!res.headersSent) res.status(500).end() })
+  })
+
+  req.on("close", () => ytdlp.kill("SIGTERM"))
+})
+
+// ── Admin signup notification ─────────────────────────────
+
+const mailer = nodemailer.createTransport({
+  service: "gmail",
+  auth: {
+    user: process.env.SMTP_USER,
+    pass: process.env.SMTP_PASS,
+  },
+})
+
+app.post("/api/notify-admin", async (req, res) => {
+  const { name, email, editType } = req.body
+  if (!process.env.SMTP_USER || !process.env.SMTP_PASS || !process.env.ADMIN_EMAIL) {
+    return res.json({ ok: false, reason: "Email not configured" })
+  }
+  try {
+    await mailer.sendMail({
+      from: `"clipfarm.ai" <${process.env.SMTP_USER}>`,
+      to: process.env.ADMIN_EMAIL,
+      subject: `New access request — ${name || email}`,
+      html: `
+        <div style="font-family:sans-serif;max-width:480px;margin:0 auto;padding:24px;background:#0a0a0f;color:#e2e8f0;border-radius:12px;">
+          <h2 style="color:#00f2ff;margin-top:0;">New Access Request</h2>
+          <p>Someone just submitted a request to join <strong>clipfarm.ai</strong>.</p>
+          <table style="width:100%;border-collapse:collapse;margin:16px 0;">
+            <tr><td style="padding:8px 0;color:#94a3b8;font-size:13px;">Name</td><td style="padding:8px 0;font-weight:600;">${name || "—"}</td></tr>
+            <tr><td style="padding:8px 0;color:#94a3b8;font-size:13px;">Email</td><td style="padding:8px 0;font-weight:600;">${email || "—"}</td></tr>
+            <tr><td style="padding:8px 0;color:#94a3b8;font-size:13px;">Edit type</td><td style="padding:8px 0;font-weight:600;">${editType || "—"}</td></tr>
+          </table>
+          <p style="color:#94a3b8;font-size:13px;">Log into the admin dashboard to approve or reject this request.</p>
+        </div>
+      `,
+    })
+    res.json({ ok: true })
+  } catch (err) {
+    console.error("Failed to send admin notification email:", err.message)
+    res.json({ ok: false, reason: err.message })
+  }
+})
+
+app.listen(PORT, () => {
+  console.log(`clipfarm.ai server running on port ${PORT}`)
+})
