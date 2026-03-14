@@ -126,7 +126,7 @@ const VideoPreview = () => {
       const downloadBase = import.meta.env.VITE_DOWNLOAD_URL || import.meta.env.VITE_API_URL
       const response = await fetch(
         `${downloadBase}/api/download/${id}?quality=${dlQuality}`,
-        { headers: { 'ngrok-skip-browser-warning': 'true' } }
+        { headers: { Authorization: `Bearer ${session?.access_token}`, 'ngrok-skip-browser-warning': 'true' } }
       )
       if (!response.ok) {
         const err = await response.json()
