@@ -123,9 +123,10 @@ const VideoPreview = () => {
     setDlError("")
     try {
       const { data: { session } } = await supabase.auth.getSession()
+      const downloadBase = import.meta.env.VITE_DOWNLOAD_URL || import.meta.env.VITE_API_URL
       const response = await fetch(
-        `${import.meta.env.VITE_API_URL}/api/download/${id}?quality=${dlQuality}`,
-        { headers: { Authorization: `Bearer ${session?.access_token}`, 'ngrok-skip-browser-warning': 'true' } }
+        `${downloadBase}/api/download/${id}?quality=${dlQuality}`,
+        { headers: { 'ngrok-skip-browser-warning': 'true' } }
       )
       if (!response.ok) {
         const err = await response.json()

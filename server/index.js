@@ -3,7 +3,7 @@ import cors from "cors"
 import dotenv from "dotenv"
 import axios from "axios"
 import { spawn } from "child_process"
-import { createReadStream, unlink, existsSync } from "fs"
+import { createReadStream, unlink, existsSync, copyFileSync } from "fs"
 import { tmpdir } from "os"
 import { join } from "path"
 import { createClient } from "@supabase/supabase-js"
@@ -177,7 +177,6 @@ app.get("/api/search", requireAuth, async (req, res) => {
     const cookiesPath = "/etc/secrets/yt-dlp-cookies.txt"
     const writableCookiesPath = join(tmpdir(), "yt-dlp-cookies.txt")
     if (existsSync(cookiesPath)) {
-      const { copyFileSync } = await import("fs")
       if (!existsSync(writableCookiesPath)) copyFileSync(cookiesPath, writableCookiesPath)
       ytArgs.push("--cookies", writableCookiesPath)
     }
@@ -397,7 +396,6 @@ app.get("/api/download/:id", requireAuth, (req, res) => {
   const writableCookies = join(tmpdir(), "yt-dlp-cookies.txt")
   if (existsSync(cookiesFile)) {
     console.log("Using cookies file:", cookiesFile)
-    const { copyFileSync } = await import("fs")
     copyFileSync(cookiesFile, writableCookies)
     ytdlpArgs.push("--cookies", writableCookies)
   } else {
