@@ -394,7 +394,7 @@ const AIPlanner = () => {
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.error || "AI failed");
+        throw new Error(data.details || data.error || "AI failed");
       }
 
       setIsTyping(false);
@@ -665,9 +665,36 @@ const AIPlanner = () => {
       </aside>
 
       {/* Main Chat Area */}
-      <main className="flex-1 flex flex-col relative overflow-hidden min-w-0">
+      <main className="flex-1 flex flex-col relative overflow-hidden bg-[#0a0a0f] min-w-0">
+        {/* Grid background */}
+        <div
+          className="absolute inset-0 pointer-events-none"
+          style={{
+            backgroundImage: `
+              linear-gradient(rgba(0,242,255,0.03) 1px, transparent 1px),
+              linear-gradient(90deg, rgba(0,242,255,0.03) 1px, transparent 1px)
+            `,
+            backgroundSize: "32px 32px",
+          }}
+        />
+        {/* Cyan glow orb — top right */}
+        <div
+          className="absolute top-0 right-0 w-[500px] h-[500px] pointer-events-none"
+          style={{
+            background:
+              "radial-gradient(circle, rgba(0,242,255,0.06) 0%, transparent 70%)",
+          }}
+        />
+        {/* Violet glow orb — bottom left */}
+        <div
+          className="absolute bottom-0 left-0 w-[400px] h-[400px] pointer-events-none"
+          style={{
+            background:
+              "radial-gradient(circle, rgba(124,58,237,0.06) 0%, transparent 70%)",
+          }}
+        />
         {/* Top Bar - always visible */}
-        <header className="h-14 border-b border-white/5 flex items-center justify-between px-4 flex-shrink-0 bg-[#0a0a0f]/80 backdrop-blur-sm sticky top-0 z-10">
+        <header className="relative z-10 h-14 border-b border-white/5 flex items-center justify-between px-4 flex-shrink-0 bg-[#0a0a0f]/80 backdrop-blur-sm sticky top-0">
           <div className="flex items-center gap-3 min-w-0">
             <button
               onClick={() => setSidebarOpen((p) => !p)}
@@ -694,7 +721,7 @@ const AIPlanner = () => {
         {/* Empty State */}
         {!activeChatId && (
           <PageTransition>
-            <div className="flex-1 flex flex-col items-center justify-center px-6 text-center pt-8 pb-20">
+            <div className="relative z-10 flex-1 flex flex-col items-center justify-center px-6 text-center pt-8 pb-20">
               <h2 className="text-xl lg:text-2xl font-bold text-white mb-2">
                 What are we editing today?
               </h2>
@@ -744,7 +771,7 @@ const AIPlanner = () => {
         {activeChatId && (
           <>
             {/* Message Viewport - extra pb on mobile for bottom nav */}
-            <section className="flex-1 overflow-y-auto custom-scrollbar pt-6 pb-56 lg:pb-40 min-h-0">
+            <section className="relative z-10 flex-1 overflow-y-auto custom-scrollbar pt-6 pb-56 lg:pb-40 min-h-0">
               <div className="max-w-3xl mx-auto px-4 md:px-6 space-y-8">
                 <AnimatePresence initial={false}>
                   {messages.map((msg) =>
@@ -820,7 +847,7 @@ const AIPlanner = () => {
             </section>
 
             {/* Input Bar */}
-            <footer className="sticky bottom-0 left-0 right-0 px-4 lg:px-8 pb-24 lg:pb-6 pt-4 bg-gradient-to-t from-[#0a0a0f] via-[#0a0a0f]/95 to-transparent pointer-events-none">
+            <footer className="relative z-10 sticky bottom-0 left-0 right-0 px-4 lg:px-8 pb-24 lg:pb-6 pt-4 bg-gradient-to-t from-[#0a0a0f] via-[#0a0a0f]/95 to-transparent pointer-events-none">
               <div className="max-w-3xl mx-auto glass-panel p-2 rounded-2xl shadow-2xl pointer-events-auto border border-white/10 mb-0 focus-within:border-white/20 transition-colors">
                 <div className="flex items-center gap-2">
                   <input
@@ -863,10 +890,6 @@ const AIPlanner = () => {
           </>
         )}
       </main>
-
-      {/* Ambient glows */}
-      <div className="fixed top-0 right-0 w-[40%] h-[40%] bg-[radial-gradient(circle,rgba(0,242,255,0.08)_0%,transparent_70%)] pointer-events-none" />
-      <div className="fixed bottom-0 left-0 w-[40%] h-[40%] bg-[radial-gradient(circle,rgba(124,58,237,0.08)_0%,transparent_70%)] pointer-events-none" />
 
       <BottomNav />
     </div>
