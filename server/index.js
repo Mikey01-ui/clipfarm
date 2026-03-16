@@ -10,6 +10,7 @@ import { fileURLToPath } from "url"
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 import { createClient } from "@supabase/supabase-js"
+import Groq from "groq-sdk"
 import nodemailer from "nodemailer"
 import { createRequire } from "module"
 const require = createRequire(import.meta.url)
@@ -453,7 +454,6 @@ app.post("/api/ai/plan", requireAuth, async (req, res) => {
     })
   }
 
-  const Groq = (await import("groq-sdk")).default
   const groq = new Groq({ apiKey: process.env.GROQ_API_KEY })
 
   const tagContext = tags?.length > 0
@@ -565,7 +565,6 @@ app.post("/api/ai/chat", requireAuth, async (req, res) => {
     })
   }
 
-  const Groq = (await import("groq-sdk")).default
   const groq = new Groq({ apiKey: process.env.GROQ_API_KEY })
 
   const systemPrompt = `You are ClipAI, an expert AI assistant inside clipfarm.ai — a video discovery platform for video editors.
