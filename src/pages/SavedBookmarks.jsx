@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useSavedClips } from '../context/SavedClipsContext';
 import Sidebar from '../components/shared/Sidebar';
+import BottomNav from '../components/shared/BottomNav';
 import PageTransition from '../components/shared/PageTransition';
 
 const formatDuration = (iso = 'PT0S') => {
@@ -63,13 +64,13 @@ const SavedClips = () => {
 
   return (
     <PageTransition>
-      <div className="flex h-screen overflow-hidden">
+      <div className="flex h-screen overflow-hidden bg-[#0a0a0f]">
         <Sidebar />
 
-        <main className="flex-1 overflow-y-auto grid-bg scrollbar-hide p-4 md:p-8">
+        <main className="flex-1 overflow-y-auto grid-bg scrollbar-hide p-4 md:p-8 pb-20 lg:pb-8">
           {/* Header */}
           <motion.header
-            className="flex items-end justify-between mb-6 pl-10 lg:pl-0"
+            className="flex items-end justify-between mb-6"
             {...fadeUp(0.1)}
           >
             <div>
@@ -321,6 +322,7 @@ const SavedClips = () => {
             )}
           </div>
         </main>
+        <BottomNav />
       </div>
     </PageTransition>
   );

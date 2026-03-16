@@ -11,6 +11,7 @@ import {
   getClipsPreviewed,
 } from '../lib/recentSearches';
 import Sidebar from '../components/shared/Sidebar';
+import BottomNav from '../components/shared/BottomNav';
 import PageTransition from '../components/shared/PageTransition';
 
 // ── Helpers ───────────────────────────────────────────────
@@ -124,16 +125,16 @@ const Dashboard = () => {
 
   return (
     <PageTransition>
-      <div className="flex h-screen overflow-hidden">
+      <div className="flex h-screen overflow-hidden bg-[#0a0a0f]">
         <Sidebar />
 
-        <main className="flex-1 overflow-y-auto grid-bg scrollbar-hide">
+        <main className="flex-1 overflow-y-auto grid-bg scrollbar-hide pb-20 lg:pb-0">
           {/* Top Bar */}
           <motion.header
-            className="sticky top-0 z-10 px-4 md:px-8 py-4 md:py-6 flex items-center justify-between backdrop-blur-md bg-[#0a0a0f]/50"
+            className="sticky top-0 z-10 bg-[#0a0a0f]/95 backdrop-blur-md border-b border-white/5 px-6 py-4 flex items-center justify-between"
             {...fadeUp(0.1)}
           >
-            <div className="pl-10 lg:pl-0">
+            <div>
               <h1 className="text-lg md:text-xl font-bold">
                 {getGreeting()}, {profile?.name || "Editor"} 👋
               </h1>
@@ -333,6 +334,7 @@ const Dashboard = () => {
             </div>
           </div>
         </main>
+        <BottomNav />
       </div>
     </PageTransition>
   )

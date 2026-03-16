@@ -12,6 +12,7 @@ export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null)
   const [profile, setProfile] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [showIntro, setShowIntro] = useState(false)
 
   const fetchProfile = async (userId) => {
     // Hard timeout — if Supabase hangs (RLS recursion etc.), unblock after 5s
@@ -82,6 +83,22 @@ export const AuthProvider = ({ children }) => {
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       (event, session) => {
         if (!mounted) return
+
+        if (event === "SIGNED_IN" || event === "INITIAL_SESSION") {
+          if (session?.user) {
+            const shown = sessionStorage.getItem("clipfarm_intro_shown")
+            if (!shown) {
+              setShowIntro(true)
+              sessionStorage.setItem("clipfarm_intro_shown", "true")
+            }
+          }
+        }
+
+        if (event === "SIGNED_OUT") {
+          sessionStorage.removeItem("clipfarm_intro_shown")
+          setShowIntro(false)
+        }
+
         setUser(session?.user ?? null)
         if (session?.user) {
           fetchProfile(session.user.id) // intentionally not awaited
@@ -112,7 +129,7 @@ export const AuthProvider = ({ children }) => {
   }
 
   return (
-    <AuthContext.Provider value={{ user, profile, loading, signIn, signOut, fetchProfile }}>
+    <AuthContext.Provider value={{ user, profile, loading, signIn, signOut, fetchProfile, showIntro, setShowIntro }}>
       {children}
     </AuthContext.Provider>
   )

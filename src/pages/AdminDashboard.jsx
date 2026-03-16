@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { supabase } from '../lib/supabase';
 import Sidebar from '../components/shared/Sidebar';
+import BottomNav from '../components/shared/BottomNav';
 import PageTransition from '../components/shared/PageTransition';
 
 const AdminDashboard = () => {
@@ -125,11 +126,11 @@ const AdminDashboard = () => {
 
   return (
     <PageTransition>
-      <div className="flex h-screen overflow-hidden">
+      <div className="flex h-screen overflow-hidden bg-[#0a0a0f]">
         <Sidebar />
         
         {/* Main Content Area */}
-        <main className="flex-1 overflow-y-auto grid-bg scrollbar-hide p-4 md:p-8">
+        <main className="flex-1 overflow-y-auto grid-bg scrollbar-hide p-4 md:p-8 pb-20 lg:pb-8">
           {loading ? (
             <div className="flex h-screen items-center justify-center">
               <div className="w-10 h-10 border-2 border-[#00f2ff] border-t-transparent rounded-full animate-spin" />
@@ -138,7 +139,7 @@ const AdminDashboard = () => {
           <div>
             {/* Page Header */}
             <motion.header 
-              className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8 md:mb-10 pl-10 lg:pl-0"
+              className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8 md:mb-10"
               {...fadeUp(0.1)}
             >
               <div>
@@ -459,6 +460,7 @@ const AdminDashboard = () => {
           </div>
           )}
         </main>
+        <BottomNav />
       </div>
       {/* Delete confirmation modal */}
       {confirmDelete && (

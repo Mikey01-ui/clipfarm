@@ -4,12 +4,13 @@ import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../lib/supabase';
 
 const Logo = () => (
-  <div className="flex items-center gap-2">
-    <div className="w-8 h-8 bg-brand-primary rounded-lg flex items-center justify-center">
-      <i className="fa-solid fa-crop-simple text-brand-background text-lg" />
+  <div className="flex items-center gap-3 mb-10 px-2">
+    <div className="w-9 h-9 rounded-lg bg-[#00f2ff] flex items-center justify-center flex-shrink-0">
+      <i className="fa-solid fa-crop-simple text-black text-base" />
     </div>
     <span className="text-xl font-bold tracking-tight">
-      clipfarm<span className="text-brand-primary">.ai</span>
+      <span className="text-white">clipfarm</span>
+      <span className="text-[#00f2ff]">.ai</span>
     </span>
   </div>
 );
@@ -18,7 +19,6 @@ const Sidebar = () => {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const { signOut, profile } = useAuth();
-  const [mobileOpen, setMobileOpen] = useState(false);
   const [pendingCount, setPendingCount] = useState(0);
 
   useEffect(() => {
@@ -42,19 +42,19 @@ const Sidebar = () => {
   };
 
   const handleNav = (href) => {
-    if (href !== '#') {
-      navigate(href);
-      setMobileOpen(false);
-    }
+    if (href !== '#') navigate(href);
   };
 
   const isActive = (href) =>
     href === '/search'
       ? pathname.startsWith('/search')
-      : pathname === href;
+      : href === '/ai-planner'
+        ? pathname === '/ai-planner'
+        : pathname === href;
 
   const navItems = [
     { label: 'Dashboard',   href: '/dashboard', icon: 'fa-solid fa-house' },
+    { label: 'AI Chat',  href: '/ai-planner', icon: 'fa-solid fa-comments' },
     { label: 'Search',      href: '/search',    icon: 'fa-solid fa-magnifying-glass' },
     { label: 'Saved Clips', href: '/saved',     icon: 'fa-solid fa-bookmark' },
     { label: 'Collections', href: '#',          icon: 'fa-solid fa-layer-group', soon: true },
@@ -139,49 +139,9 @@ const Sidebar = () => {
   );
 
   return (
-    <>
-      {/* Mobile hamburger button — fixed, visible only on mobile */}
-      <button
-        onClick={() => setMobileOpen(true)}
-        className="lg:hidden fixed top-4 left-4 z-50 w-9 h-9 glass-panel rounded-lg flex items-center justify-center text-slate-300 hover:text-white transition-colors"
-        aria-label="Open menu"
-      >
-        <i className="fa-solid fa-bars text-sm" />
-      </button>
-
-      {/* Mobile backdrop overlay */}
-      {mobileOpen && (
-        <div
-          className="lg:hidden fixed inset-0 bg-black/60 z-40 backdrop-blur-sm"
-          onClick={() => setMobileOpen(false)}
-        />
-      )}
-
-      {/* Mobile drawer */}
-      <aside
-        className={`
-          lg:hidden fixed left-0 top-0 h-full w-[260px] z-50
-          bg-[#16161d] flex flex-col border-r border-white/5
-          transform transition-transform duration-300 ease-in-out
-          ${mobileOpen ? 'translate-x-0' : '-translate-x-full'}
-        `}
-      >
-        {/* Close button inside drawer */}
-        <button
-          onClick={() => setMobileOpen(false)}
-          className="absolute top-4 right-4 w-8 h-8 flex items-center justify-center text-slate-400 hover:text-white transition-colors"
-          aria-label="Close menu"
-        >
-          <i className="fa-solid fa-xmark" />
-        </button>
-        {sidebarContent}
-      </aside>
-
-      {/* Desktop sidebar — always visible on lg+ */}
-      <aside className="hidden lg:flex w-[260px] bg-[#16161d] flex-col border-r border-white/5 z-20 flex-shrink-0">
-        {sidebarContent}
-      </aside>
-    </>
+    <aside className="hidden lg:flex w-[260px] bg-[#16161d] flex-col border-r border-white/5 z-20 flex-shrink-0">
+      {sidebarContent}
+    </aside>
   );
 };
 

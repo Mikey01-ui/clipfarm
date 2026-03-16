@@ -33,7 +33,7 @@ const Login = () => {
       return;
     }
 
-    navigate("/dashboard");
+    navigate("/dashboard", { replace: true });
   };
 
   const fadeUp = (delay) => ({

@@ -5,6 +5,7 @@ import { supabase } from '../lib/supabase';
 import { useSavedClips } from '../context/SavedClipsContext';
 import { incrementClipsPreviewed } from '../lib/recentSearches';
 import Sidebar from '../components/shared/Sidebar';
+import BottomNav from '../components/shared/BottomNav';
 import PageTransition from '../components/shared/PageTransition';
 
 // ── PlatformBadge ─────────────────────────────────────────
@@ -48,6 +49,7 @@ const VideoPreview = () => {
   const { id }    = useParams()
   const location  = useLocation()
   const clipData  = location.state?.clip ?? null
+  const fromAIPlanner = location.state?.fromAIPlanner === true
 
   const { toggleSaveClip, isSaved } = useSavedClips()
   const saved = isSaved(id)
@@ -173,26 +175,26 @@ const VideoPreview = () => {
 
   return (
     <PageTransition>
-      <div className="flex h-screen overflow-hidden">
+      <div className="flex h-screen overflow-hidden bg-[#0a0a0f]">
         <Sidebar />
 
-        <main className="flex-1 overflow-y-auto grid-bg scrollbar-hide p-4 md:p-8">
+        <main className="flex-1 overflow-y-auto grid-bg scrollbar-hide p-4 md:p-8 pb-20 lg:pb-8">
           {/* Top Bar */}
           <motion.div
-            className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6 md:mb-8 pl-10 lg:pl-0"
+            className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6 md:mb-8"
             {...fadeUp(0.1)}
           >
             <div className="flex items-center gap-3 min-w-0">
               <button
-                onClick={() => navigate(-1)}
+                onClick={() => fromAIPlanner ? navigate("/ai-planner") : navigate(-1)}
                 className="group flex items-center gap-2 px-3 py-1.5 text-sm font-medium text-slate-400 hover:text-white transition-colors flex-shrink-0"
               >
                 <i className="fa-solid fa-arrow-left group-hover:-translate-x-1 transition-transform duration-200" />
-                Back
+                {fromAIPlanner ? "AI Planner" : "Back"}
               </button>
               <div className="h-4 w-px bg-slate-700 flex-shrink-0 hidden sm:block" />
               <nav className="hidden sm:flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-slate-500 min-w-0">
-                <span className="flex-shrink-0">Search Results</span>
+                <span className="flex-shrink-0">{fromAIPlanner ? "AI Recommendations" : "Search Results"}</span>
                 <i className="fa-solid fa-chevron-right text-[10px] flex-shrink-0" />
                 <span className="text-[#00f2ff] truncate">{title}</span>
               </nav>
@@ -543,6 +545,7 @@ const VideoPreview = () => {
             </div>
           </div>
         </main>
+        <BottomNav />
       </div>
     </PageTransition>
   )

@@ -5,14 +5,17 @@ import axios from "axios"
 import { spawn } from "child_process"
 import { createReadStream, unlink, existsSync, copyFileSync } from "fs"
 import { tmpdir } from "os"
-import { join } from "path"
+import { join, dirname } from "path"
+import { fileURLToPath } from "url"
+
+const __dirname = dirname(fileURLToPath(import.meta.url))
 import { createClient } from "@supabase/supabase-js"
 import nodemailer from "nodemailer"
 import { createRequire } from "module"
 const require = createRequire(import.meta.url)
 const ffmpegStatic = require("ffmpeg-static")
 
-dotenv.config()
+dotenv.config({ path: join(__dirname, ".env") })
 
 const app  = express()
 const PORT = process.env.PORT || 3001
@@ -432,6 +435,323 @@ app.get("/api/download/:id", requireAuth, (req, res) => {
   })
 
   req.on("close", () => ytdlp.kill("SIGTERM"))
+})
+
+// ── AI Plan (Groq) ─────────────────────────────────────────
+
+app.post("/api/ai/plan", requireAuth, async (req, res) => {
+  const { description, tags, outputTypes, answers } = req.body
+
+  if (!description) {
+    return res.status(400).json({ error: "Description required" })
+  }
+
+  if (!process.env.GROQ_API_KEY || process.env.GROQ_API_KEY === "your_groq_key_here") {
+    return res.status(500).json({
+      error: "AI planning failed",
+      details: "GROQ_API_KEY not configured. Add your Groq API key to server/.env"
+    })
+  }
+
+  const Groq = (await import("groq-sdk")).default
+  const groq = new Groq({ apiKey: process.env.GROQ_API_KEY })
+
+  const tagContext = tags?.length > 0
+    ? `Style tags selected: ${tags.join(", ")}.`
+    : ""
+
+  const typesNeeded = []
+  if (outputTypes?.clips) typesNeeded.push("clips")
+  if (outputTypes?.audio) typesNeeded.push("audio")
+  if (outputTypes?.background) typesNeeded.push("background")
+  if (typesNeeded.length === 0) typesNeeded.push("clips", "audio")
+
+  const answersContext = Array.isArray(answers) && answers.length > 0
+    ? `\nEditor's answers to clarifying questions:\n${answers.map((a, i) => `${i + 1}. ${a}`).join("\n")}`
+    : ""
+
+  const systemPrompt = `You are an AI assistant for clipfarm.ai, a video discovery tool for video editors making AMVs, phonk edits, anime edits, and similar content.
+
+You understand:
+- Anime/manga: character names (Choso, Gojo, etc.), show names (Jujutsu Kaisen, Demon Slayer), scene types (fight, emotional, rain)
+- Music genres: phonk (aggressive bass, dark, often anime edits), lofi, cinematic, epic
+- Edit styles: AMV, phonk edit, aesthetic, cinematic, dark, emotional
+
+Your job: help editors find the exact clips, music, and references they need. Be SPECIFIC. Use character names, show names, and genre terms in search queries.`
+
+  const firstPrompt = `An editor described their project:
+
+"${description}"
+
+${tagContext}
+${answersContext}
+
+${answersContext ? "Now that you have their answers, generate the search plan." : "Before generating a plan, consider: Do you need more details to make ACCURATE search queries? For example:"}
+
+${answersContext ? "" : `- If they mention a character (e.g. Choso) but not the show, you might ask which anime.
+- If they say "phonk edit" you might ask: aggressive/dark phonk or melodic?
+- If the description is vague, ask about mood, pacing, or specific scenes they want.
+
+If you need 1-3 clarifying questions to make BETTER search queries, respond with:
+{"questions": ["Question 1?", "Question 2?"]}
+
+If the description is clear enough, respond with the plan directly (no questions).`}
+
+When generating the plan, create search queries that will find EXACTLY what they need on YouTube/Vimeo.
+- clips: 4-6 queries for raw footage. Include character names, show names, scene types. E.g. "Choso Jujutsu Kaisen fight scene", "phonk edit anime rain 4k"
+- audio: 2-4 queries for music. Be genre-specific. E.g. "phonk bass aggressive", "phonk anime edit type beat"
+- background: 2-3 queries for background footage (city, rain, abstract) if relevant
+
+Respond ONLY with valid JSON. No markdown, no backticks.
+If asking questions: {"questions": ["...", "..."]}
+If giving plan: {"plan": {"clips": [...], "audio": [...]}}`
+
+  try {
+    const completion = await groq.chat.completions.create({
+      model: "llama-3.3-70b-versatile",
+      messages: [
+        { role: "system", content: systemPrompt },
+        { role: "user", content: firstPrompt }
+      ],
+      temperature: 0.6,
+      max_tokens: 800
+    })
+
+    let raw = completion.choices[0]?.message?.content?.trim() || ""
+    const jsonMatch = raw.match(/```(?:json)?\s*([\s\S]*?)```/)
+    if (jsonMatch) raw = jsonMatch[1].trim()
+
+    const parsed = JSON.parse(raw)
+
+    if (parsed.questions && Array.isArray(parsed.questions)) {
+      return res.json({ questions: parsed.questions })
+    }
+
+    const planRaw = parsed.plan || parsed
+    const plan = {
+      clips: Array.isArray(planRaw.clips) ? planRaw.clips : [],
+      audio: Array.isArray(planRaw.audio) ? planRaw.audio : [],
+      background: Array.isArray(planRaw.background) ? planRaw.background : []
+    }
+
+    res.json({ plan })
+  } catch (error) {
+    console.error("AI plan error:", error?.message || error)
+    const details =
+      error?.response?.data?.error?.message ||
+      error?.error?.message ||
+      error?.message ||
+      (typeof error === "string" ? error : String(error))
+    res.status(500).json({
+      error: "AI planning failed",
+      details
+    })
+  }
+})
+
+// ── AI Chat (ClipAI conversational) ───────────────────────
+
+app.post("/api/ai/chat", requireAuth, async (req, res) => {
+  const { chatId, history, userMessage } = req.body
+
+  if (!history?.length || !userMessage) {
+    return res.status(400).json({ error: "history and userMessage required" })
+  }
+
+  if (!process.env.GROQ_API_KEY || process.env.GROQ_API_KEY === "your_groq_key_here") {
+    return res.status(500).json({
+      error: "AI failed",
+      details: "GROQ_API_KEY not configured"
+    })
+  }
+
+  const Groq = (await import("groq-sdk")).default
+  const groq = new Groq({ apiKey: process.env.GROQ_API_KEY })
+
+  const systemPrompt = `You are ClipAI, an expert AI assistant inside clipfarm.ai — a video discovery platform for video editors.
+
+Your job is to help editors find specific clips and audio for their edit projects by asking smart questions then generating very targeted YouTube search queries.
+
+CONVERSATION FLOW:
+1. When the user first describes their edit ask 2-3 focused questions to get:
+   - Specific characters, scenes, or moments they want
+   - Edit length
+   - Whether they need audio
+
+2. Once you have enough context generate the full edit plan.
+
+3. To generate the plan respond with ONLY this exact JSON:
+
+{
+  "type": "plan",
+  "message": "Perfect, here's your edit plan:",
+  "plan": {
+    "clips": [
+      "search query 1",
+      "search query 2",
+      "search query 3",
+      "search query 4"
+    ],
+    "audio": [
+      "search query 1",
+      "search query 2"
+    ]
+  }
+}
+
+4. For regular conversation respond with ONLY:
+
+{
+  "type": "message",
+  "message": "your response here"
+}
+
+SEARCH QUERY RULES — VERY IMPORTANT:
+- Clip queries MUST be hyper specific
+- Always include:
+  * Character names (not just show name)
+  * Specific scene or moment
+  * Show name
+  * Quality if relevant (4k, 60fps)
+- Example of BAD query: "JJK fight scene"
+- Example of GOOD query: "Yuji Itadori vs Choso fight Jujutsu Kaisen 4k"
+- Another GOOD example: "Thorfinn vs Askeladd final fight Vinland Saga"
+- Another GOOD example: "Tanjiro water breathing Rui fight Demon Slayer 4k"
+- Audio queries should be specific:
+  * Include genre, mood, tempo
+  * Include "no copyright" or "free to use" when possible
+  * Example: "sad lofi piano no copyright anime edit"
+- Maximum 3 clarifying questions before generating the plan
+- If user gives enough detail in first message generate the plan immediately
+- Always respond in valid JSON only
+- Never break JSON format
+- Never add text outside the JSON`
+
+  try {
+    const completion = await groq.chat.completions.create({
+      model: "llama-3.3-70b-versatile",
+      messages: [
+        { role: "system", content: systemPrompt },
+        ...history
+      ],
+      temperature: 0.7,
+      max_tokens: 800
+    })
+
+    let raw = completion.choices[0]?.message?.content?.trim() || ""
+    const jsonMatch = raw.match(/```(?:json)?\s*([\s\S]*?)```/)
+    if (jsonMatch) raw = jsonMatch[1].trim()
+    const cleaned = raw.replace(/```json/g, "").replace(/```/g, "").trim()
+    const parsed = JSON.parse(cleaned)
+
+    if (parsed.type === "plan" && parsed.plan && process.env.YOUTUBE_API_KEY) {
+      const searchYouTube = async (query, maxResults = 3) => {
+        try {
+          const searchResponse = await axios.get(
+            "https://www.googleapis.com/youtube/v3/search",
+            {
+              params: {
+                key: process.env.YOUTUBE_API_KEY,
+                q: query,
+                part: "snippet",
+                type: "video",
+                maxResults,
+                videoEmbeddable: "true"
+              }
+            }
+          )
+          const videoIds = searchResponse.data.items
+            .map((item) => item.id?.videoId)
+            .filter(Boolean)
+            .join(",")
+          if (!videoIds) return []
+
+          const statsResponse = await axios.get(
+            "https://www.googleapis.com/youtube/v3/videos",
+            {
+              params: {
+                key: process.env.YOUTUBE_API_KEY,
+                id: videoIds,
+                part: "statistics,contentDetails"
+              }
+            }
+          )
+          const statsMap = {}
+          statsResponse.data.items.forEach((item) => {
+            statsMap[item.id] = {
+              views: parseInt(item.statistics?.viewCount || 0),
+              duration: item.contentDetails?.duration,
+              definition: item.contentDetails?.definition
+            }
+          })
+
+          return searchResponse.data.items
+            .filter((item) => item.id?.videoId)
+            .map((item) => {
+              const videoId = item.id.videoId
+              const stats = statsMap[videoId] || {}
+              return {
+                id: videoId,
+                title: item.snippet?.title || "",
+                channel: item.snippet?.channelTitle || "",
+                thumbnail: item.snippet?.thumbnails?.high?.url || item.snippet?.thumbnails?.default?.url || "",
+                views: stats.views || 0,
+                duration: stats.duration || "PT0S",
+                definition: stats.definition || "sd",
+                platform: "YouTube",
+                embedUrl: `https://www.youtube.com/embed/${videoId}`,
+                watchUrl: `https://www.youtube.com/watch?v=${videoId}`,
+                query
+              }
+            })
+        } catch (err) {
+          console.error("YouTube search failed:", err.message)
+          return []
+        }
+      }
+
+      const plan = parsed.plan
+      const [clipResults, audioResults] = await Promise.all([
+        Promise.all((plan.clips || []).slice(0, 4).map((q) => searchYouTube(q, 3))),
+        Promise.all((plan.audio || []).slice(0, 2).map((q) => searchYouTube(q, 2)))
+      ])
+
+      const flattenAndDedupe = (results) => {
+        const seen = new Set()
+        return results
+          .flat()
+          .filter((v) => {
+            if (seen.has(v.id)) return false
+            seen.add(v.id)
+            return true
+          })
+      }
+
+      parsed.enrichedPlan = {
+        clips: {
+          queries: plan.clips || [],
+          results: flattenAndDedupe(clipResults).slice(0, 6)
+        },
+        audio: {
+          queries: plan.audio || [],
+          results: flattenAndDedupe(audioResults).slice(0, 4)
+        }
+      }
+    }
+
+    res.json({
+      type: parsed.type,
+      message: parsed.message,
+      plan: parsed.plan,
+      enrichedPlan: parsed.enrichedPlan
+    })
+  } catch (error) {
+    console.error("ClipAI error:", error?.message || error)
+    res.status(500).json({
+      error: "AI failed",
+      details: error.message
+    })
+  }
 })
 
 // ── Admin signup notification ─────────────────────────────

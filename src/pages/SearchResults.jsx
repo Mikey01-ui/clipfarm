@@ -5,6 +5,7 @@ import { supabase } from '../lib/supabase';
 import { useSavedClips } from '../context/SavedClipsContext';
 import { addRecentSearch, incrementSearchCount } from '../lib/recentSearches';
 import Sidebar from '../components/shared/Sidebar';
+import BottomNav from '../components/shared/BottomNav';
 import PageTransition from '../components/shared/PageTransition';
 
 // ── Constants ─────────────────────────────────────────────
@@ -20,12 +21,6 @@ const QUALITY_OPTIONS = [
   { label: "All Quality", value: "any" },
   { label: "4K / HD",     value: "hd"  },
   { label: "SD Only",     value: "sd"  },
-]
-
-const PLATFORMS = [
-  { label: "All Platforms", value: "all",     icon: null,                     iconColor: ""              },
-  { label: "YouTube",       value: "youtube", icon: "fa-brands fa-youtube",   iconColor: "text-red-500"  },
-  { label: "Vimeo",         value: "vimeo",   icon: "fa-brands fa-vimeo-v",   iconColor: "text-blue-400", comingSoon: true },
 ]
 
 // ── PlatformBadge ─────────────────────────────────────────
@@ -113,8 +108,11 @@ const SearchResults = () => {
         ...(activeFilters.definition !== "any" && { videoDefinition: activeFilters.definition }),
       })
 
+      const apiUrl = import.meta.env.VITE_API_URL
+      if (!apiUrl) throw new Error("API URL not configured. Set VITE_API_URL in your environment.")
+
       const response = await fetch(
-        `${import.meta.env.VITE_API_URL}/api/search?${params}`,
+        `${apiUrl}/api/search?${params}`,
         { headers: { Authorization: `Bearer ${token}`, 'ngrok-skip-browser-warning': 'true' } }
       )
 
@@ -123,7 +121,11 @@ const SearchResults = () => {
 
       setResults(data.results)
     } catch (err) {
-      setError(err.message || "Search failed")
+      const msg = err.message || "Search failed"
+      const hint = msg === "Failed to fetch"
+        ? "Cannot reach the API server. Check VITE_API_URL and that the server is reachable."
+        : msg
+      setError(hint)
     } finally {
       setLoading(false)
     }
@@ -149,26 +151,18 @@ const SearchResults = () => {
     search(query)
   }
 
-  const setPlatform = (value) => {
-    const next = { ...filters, platform: value }
-    setFilters(next)
-    const q = searchParams.get("q")
-    if (q) search(q, next)
-  }
-
   const setFilter = (key, value) => {
     setFilters(prev => ({ ...prev, [key]: value }))
     setOpenFilter(null)
   }
 
   const clearFilters = () => {
-    setFilters({ duration: "any", definition: "any", platform: "all" })
+    setFilters({ duration: "any", definition: "any", platform: "all" }) // platform stays "all" (YouTube)
   }
 
   const hasActiveFilters = () =>
     filters.duration   !== "any" ||
-    filters.definition !== "any" ||
-    filters.platform   !== "all"
+    filters.definition !== "any"
 
   // Close dropdowns on outside click
   useEffect(() => {
@@ -182,68 +176,35 @@ const SearchResults = () => {
 
   return (
     <PageTransition>
-      <div className="flex h-screen overflow-hidden">
+      <div className="flex h-screen overflow-hidden bg-[#0a0a0f]">
         <Sidebar />
 
-        <main className="flex-1 overflow-y-auto grid-bg scrollbar-hide">
+        <main className="flex-1 overflow-y-auto grid-bg scrollbar-hide pb-20 lg:pb-0">
           {/* Sticky Header */}
-          <header className="sticky top-0 z-40 glass-panel border-b border-white/10 p-3 md:p-6 space-y-2 md:space-y-4">
+          <header className="sticky top-0 z-10 bg-[#0a0a0f]/95 backdrop-blur-md px-4 lg:px-8 py-3 lg:py-4 border-b border-white/5">
             {/* Search Bar + platform pills on same row on mobile */}
-            <div className="max-w-5xl mx-auto w-full pl-10 lg:pl-0">
-              <form onSubmit={handleSearch} className="relative group">
-                <i className="fa-solid fa-magnifying-glass absolute left-4 top-1/2 -translate-y-1/2 text-[#00f2ff]" />
-                <input
-                  className="w-full bg-[#20202a] border border-white/10 focus:border-[#00f2ff] focus:ring-1 focus:ring-[#00f2ff] rounded-xl md:rounded-2xl py-3 md:py-4 pl-12 pr-14 text-white placeholder-slate-500 shadow-2xl transition-all outline-none text-sm md:text-base"
-                  placeholder="Describe what you're looking for..."
-                  type="text"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                />
-                <button
-                  type="submit"
-                  className="absolute right-3 top-1/2 -translate-y-1/2 bg-[#00f2ff] text-black w-8 h-8 md:w-9 md:h-9 rounded-lg md:rounded-xl flex items-center justify-center hover:brightness-110 transition-all"
-                >
-                  <i className="fa-solid fa-arrow-right text-sm" />
-                </button>
-              </form>
-            </div>
-
-            {/* Platform pills */}
-            <div className="max-w-5xl mx-auto w-full flex items-center gap-2 md:gap-3 overflow-x-auto scrollbar-hide pb-0.5">
-              {PLATFORMS.map((p) => {
-                const isActive = filters.platform === p.value
-                if (p.comingSoon) {
-                  return (
-                    <div
-                      key={p.value}
-                      className="px-3 py-1.5 md:px-5 md:py-2 rounded-full text-xs md:text-sm font-medium flex items-center gap-2 flex-shrink-0 opacity-40 cursor-not-allowed bg-white/5 border border-white/10 text-slate-400"
-                      title="Vimeo search coming soon"
-                    >
-                      {p.icon && <i className={`${p.icon} ${p.iconColor}`} />}
-                      {p.label}
-                      <span className="text-[9px] font-bold uppercase tracking-widest bg-white/10 px-1.5 py-0.5 rounded-full">
-                        Soon
-                      </span>
-                    </div>
-                  )
-                }
-                return (
+            <div className="max-w-5xl mx-auto w-full">
+              <form onSubmit={handleSearch}>
+                <div className="flex items-center gap-3 glass-panel rounded-xl px-4 py-2.5 border border-white/10 focus-within:border-[#00f2ff]/40 transition-colors duration-200">
+                  <i className="fa-solid fa-magnifying-glass text-slate-500 text-sm flex-shrink-0" />
+                  <input
+                    type="text"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") handleSearch(e);
+                    }}
+                    placeholder="Describe what you're looking for..."
+                    className="flex-1 bg-transparent text-white text-sm placeholder-slate-600 outline-none focus:outline-none focus:ring-0 border-none focus:border-none"
+                  />
                   <button
-                    key={p.value}
-                    onClick={() => setPlatform(p.value)}
-                    className={`px-3 py-1.5 md:px-5 md:py-2 rounded-full text-xs md:text-sm font-medium transition-all flex items-center gap-2 flex-shrink-0 ${
-                      isActive
-                        ? "bg-[#00f2ff] text-black border border-[#00f2ff]"
-                        : "bg-white/5 border border-white/10 text-slate-300 hover:bg-white/10"
-                    }`}
+                    type="submit"
+                    className="w-8 h-8 rounded-xl bg-[#00f2ff] text-black flex items-center justify-center flex-shrink-0 hover:brightness-110 transition-all outline-none focus:outline-none focus:ring-0"
                   >
-                    {p.icon && (
-                      <i className={`${p.icon} ${isActive ? "text-black" : p.iconColor}`} />
-                    )}
-                    {p.label}
+                    <i className="fa-solid fa-arrow-right text-sm" />
                   </button>
-                )
-              })}
+                </div>
+              </form>
             </div>
 
             {/* Filter row */}
@@ -254,7 +215,7 @@ const SearchResults = () => {
                 <div className="relative" onMouseDown={(e) => e.stopPropagation()}>
                   <button
                     onClick={() => setOpenFilter(openFilter === "duration" ? null : "duration")}
-                    className={`px-3 py-1.5 rounded-lg text-xs flex items-center gap-2 transition-all ${
+                    className={`px-3 py-1.5 rounded-lg text-xs flex items-center gap-2 transition-all outline-none focus:outline-none focus:ring-0 ${
                       filters.duration !== "any"
                         ? "bg-[#00f2ff]/10 text-[#00f2ff] border border-[#00f2ff]/30"
                         : "bg-white/5 border border-white/10 text-slate-400 hover:bg-white/10"
@@ -269,7 +230,7 @@ const SearchResults = () => {
                         <button
                           key={opt.value}
                           onClick={() => setFilter("duration", opt.value)}
-                          className={`w-full text-left px-3 py-2 rounded-lg text-sm transition-all ${
+                          className={`w-full text-left px-3 py-2 rounded-lg text-sm transition-all outline-none focus:outline-none focus:ring-0 ${
                             filters.duration === opt.value
                               ? "text-[#00f2ff] bg-[#00f2ff]/10"
                               : "text-slate-400 hover:text-white hover:bg-white/5"
@@ -287,7 +248,7 @@ const SearchResults = () => {
                   <div className="relative" onMouseDown={(e) => e.stopPropagation()}>
                     <button
                       onClick={() => setOpenFilter(openFilter === "quality" ? null : "quality")}
-                      className={`px-3 py-1.5 rounded-lg text-xs flex items-center gap-2 transition-all ${
+                      className={`px-3 py-1.5 rounded-lg text-xs flex items-center gap-2 transition-all outline-none focus:outline-none focus:ring-0 ${
                         filters.definition !== "any"
                           ? "bg-[#00f2ff]/10 text-[#00f2ff] border border-[#00f2ff]/30"
                           : "bg-white/5 border border-white/10 text-slate-400 hover:bg-white/10"
@@ -302,7 +263,7 @@ const SearchResults = () => {
                           <button
                             key={opt.value}
                             onClick={() => setFilter("definition", opt.value)}
-                            className={`w-full text-left px-3 py-2 rounded-lg text-sm transition-all ${
+                            className={`w-full text-left px-3 py-2 rounded-lg text-sm transition-all outline-none focus:outline-none focus:ring-0 ${
                               filters.definition === opt.value
                                 ? "text-[#00f2ff] bg-[#00f2ff]/10"
                                 : "text-slate-400 hover:text-white hover:bg-white/5"
@@ -328,7 +289,7 @@ const SearchResults = () => {
                 {hasActiveFilters() && (
                   <button
                     onClick={clearFilters}
-                    className="text-xs text-slate-400 hover:text-white flex items-center gap-1 transition-colors"
+                    className="text-xs text-slate-400 hover:text-white flex items-center gap-1 transition-colors outline-none focus:outline-none focus:ring-0"
                   >
                     <i className="fa-solid fa-xmark" />
                     Clear filters
@@ -337,22 +298,22 @@ const SearchResults = () => {
 
                 <div className="h-4 w-px bg-white/10" />
 
-                <div className="flex gap-1 bg-[#16161d] p-1 rounded-lg border border-white/10">
+                <div className="flex items-center gap-1 glass-panel rounded-xl p-1 border border-white/10">
                   <button
                     onClick={() => setViewMode("grid")}
-                    className={`w-7 h-7 flex items-center justify-center rounded text-xs transition-all ${
+                    className={`p-2 rounded-lg transition-all outline-none focus:outline-none focus:ring-0 ${
                       viewMode === "grid" ? "bg-[#00f2ff] text-black" : "text-slate-400 hover:text-white"
                     }`}
                   >
-                    <i className="fa-solid fa-grid-2" />
+                    <i className="fa-solid fa-grid-2 text-sm" />
                   </button>
                   <button
                     onClick={() => setViewMode("list")}
-                    className={`w-7 h-7 flex items-center justify-center rounded text-xs transition-all ${
+                    className={`p-2 rounded-lg transition-all outline-none focus:outline-none focus:ring-0 ${
                       viewMode === "list" ? "bg-[#00f2ff] text-black" : "text-slate-400 hover:text-white"
                     }`}
                   >
-                    <i className="fa-solid fa-list" />
+                    <i className="fa-solid fa-list text-sm" />
                   </button>
                 </div>
               </div>
@@ -374,14 +335,10 @@ const SearchResults = () => {
                 </div>
               )}
 
-              <div className={`grid gap-6 pb-20 ${
-                viewMode === "grid"
-                  ? "grid-cols-1 md:grid-cols-2 lg:grid-cols-3"
-                  : "grid-cols-1"
-              }`}>
+              <div className="pb-20">
                 {/* Loading */}
                 {loading && (
-                  <div className="col-span-3 flex justify-center py-20">
+                  <div className="flex justify-center py-20">
                     <div className="flex flex-col items-center gap-4">
                       <div className="w-10 h-10 border-2 border-[#00f2ff] border-t-transparent rounded-full animate-spin" />
                       <span className="text-sm text-slate-500">
@@ -393,7 +350,7 @@ const SearchResults = () => {
 
                 {/* Error */}
                 {!loading && error && (
-                  <div className="col-span-3 text-center py-20">
+                  <div className="text-center py-20">
                     <i className="fa-solid fa-circle-exclamation text-red-400 text-4xl mb-4 block" />
                     <p className="text-white font-bold">Search failed</p>
                     <p className="text-slate-500 text-sm mt-1 max-w-sm mx-auto">{error}</p>
@@ -407,7 +364,7 @@ const SearchResults = () => {
 
                 {/* Empty state */}
                 {!loading && !error && results.length === 0 && searchParams.get("q") && (
-                  <div className="col-span-3 text-center py-20">
+                  <div className="text-center py-20">
                     <i className="fa-solid fa-magnifying-glass text-slate-700 text-4xl mb-4 block" />
                     <p className="text-white font-bold">No results found</p>
                     <p className="text-slate-500 text-sm mt-1">
@@ -418,87 +375,157 @@ const SearchResults = () => {
 
                 {/* Landing (no search yet) */}
                 {!loading && !error && results.length === 0 && !searchParams.get("q") && (
-                  <div className="col-span-3 text-center py-24">
+                  <div className="text-center py-24">
                     <i className="fa-brands fa-youtube text-slate-800 text-5xl mb-5 block" />
                     <p className="text-white font-bold text-lg">Search YouTube &amp; Vimeo</p>
                     <p className="text-slate-500 text-sm mt-2">Type anything above to find clips</p>
                   </div>
                 )}
 
-                {/* Results */}
-                {!loading && results.map((clip, index) => (
-                  <motion.div
-                    key={clip.id}
-                    className="glass-panel rounded-2xl overflow-hidden hover:border-[#00f2ff]/30 transition-all cursor-pointer group"
-                    initial={{ opacity: 0, y: 24 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: index * 0.04, duration: 0.3 }}
-                    whileHover={{ y: -4 }}
-                    onClick={() => navigate(`/preview/${clip.id}`, { state: { clip } })}
-                  >
-                    {/* Thumbnail */}
-                    <div className="aspect-video relative overflow-hidden bg-[#0d0d14]">
-                      <img
-                        src={clip.thumbnail}
-                        alt={clip.title}
-                        className="w-full h-full object-cover"
-                        onError={(e) => {
-                          e.target.style.display = "none"
-                          e.target.parentNode.style.background = "linear-gradient(135deg, #1a1a2e, #0a0a0f)"
-                        }}
-                      />
+                {/* Grid view */}
+                {!loading && !error && results.length > 0 && viewMode === "grid" && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {results.map((clip, index) => (
+                      <motion.div
+                        key={clip.id}
+                        className="glass-panel rounded-2xl overflow-hidden hover:border-[#00f2ff]/30 transition-all cursor-pointer group"
+                        initial={{ opacity: 0, y: 24 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ delay: index * 0.04, duration: 0.3 }}
+                        whileHover={{ y: -4 }}
+                        onClick={() => navigate(`/preview/${clip.id}`, { state: { clip } })}
+                      >
+                        {/* Thumbnail */}
+                        <div className="aspect-video relative overflow-hidden bg-[#0d0d14]">
+                          <img
+                            src={clip.thumbnail}
+                            alt={clip.title}
+                            className="w-full h-full object-cover"
+                            onError={(e) => {
+                              e.target.style.display = "none"
+                              e.target.parentNode.style.background = "linear-gradient(135deg, #1a1a2e, #0a0a0f)"
+                            }}
+                          />
 
-                      <div className="absolute top-2 left-2">
-                        <PlatformBadge platform={clip.platform} />
-                      </div>
+                          <div className="absolute top-2 left-2">
+                            <PlatformBadge platform={clip.platform} />
+                          </div>
 
-                      {clip.definition === "hd" && (
-                        <div className="absolute top-2 left-[72px]">
-                          <span className="bg-black/60 backdrop-blur text-[9px] font-bold px-2 py-1 rounded text-[#00f2ff]">
-                            HD
-                          </span>
+                          {clip.definition === "hd" && (
+                            <div className="absolute top-2 left-[72px]">
+                              <span className="bg-black/60 backdrop-blur text-[9px] font-bold px-2 py-1 rounded text-[#00f2ff]">
+                                HD
+                              </span>
+                            </div>
+                          )}
+
+                          <div className="absolute bottom-2 right-2 bg-black/70 backdrop-blur text-[10px] font-mono px-2 py-0.5 rounded text-white">
+                            {formatDuration(clip.duration)}
+                          </div>
+
+                          <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                            <div className="w-12 h-12 rounded-full bg-[#00f2ff] text-black flex items-center justify-center">
+                              <i className="fa-solid fa-play text-sm ml-0.5" />
+                            </div>
+                          </div>
                         </div>
-                      )}
 
-                      <div className="absolute bottom-2 right-2 bg-black/70 backdrop-blur text-[10px] font-mono px-2 py-0.5 rounded text-white">
-                        {formatDuration(clip.duration)}
-                      </div>
-
-                      <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                        <div className="w-12 h-12 rounded-full bg-[#00f2ff] text-black flex items-center justify-center">
-                          <i className="fa-solid fa-play text-sm ml-0.5" />
+                        {/* Card body */}
+                        <div className="p-4">
+                          <h4 className="text-sm font-semibold text-white line-clamp-2 group-hover:text-[#00f2ff] transition-colors">
+                            {clip.title}
+                          </h4>
+                          <p className="text-xs text-slate-500 mt-1 truncate">{clip.channel}</p>
+                          <div className="flex items-center justify-between mt-3">
+                            <span className="text-[10px] text-slate-500">{formatViews(clip.views)}</span>
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                toggleSaveClip(clip)
+                              }}
+                              title={isSaved(clip.id) ? "Remove from saved clips" : "Save clip"}
+                              className={`text-sm transition-colors outline-none focus:outline-none focus:ring-0 ${
+                                isSaved(clip.id)
+                                  ? "fa-solid fa-bookmark text-[#00f2ff]"
+                                  : "fa-regular fa-bookmark text-slate-500 hover:text-[#00f2ff]"
+                              }`}
+                            />
+                          </div>
                         </div>
-                      </div>
-                    </div>
+                      </motion.div>
+                    ))}
+                  </div>
+                )}
 
-                    {/* Card body */}
-                    <div className="p-4">
-                      <h4 className="text-sm font-semibold text-white line-clamp-2 group-hover:text-[#00f2ff] transition-colors">
-                        {clip.title}
-                      </h4>
-                      <p className="text-xs text-slate-500 mt-1 truncate">{clip.channel}</p>
-                      <div className="flex items-center justify-between mt-3">
-                        <span className="text-[10px] text-slate-500">{formatViews(clip.views)}</span>
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            toggleSaveClip(clip)
-                          }}
-                          title={isSaved(clip.id) ? "Remove from saved clips" : "Save clip"}
-                          className={`text-sm transition-colors ${
-                            isSaved(clip.id)
-                              ? "fa-solid fa-bookmark text-[#00f2ff]"
-                              : "fa-regular fa-bookmark text-slate-500 hover:text-[#00f2ff]"
-                          }`}
-                        />
-                      </div>
-                    </div>
-                  </motion.div>
-                ))}
+                {/* List view */}
+                {!loading && !error && results.length > 0 && viewMode === "list" && (
+                  <div className="flex flex-col gap-3">
+                    {results.map((clip, index) => (
+                      <motion.div
+                        key={clip.id}
+                        className="glass-panel rounded-2xl overflow-hidden flex items-center gap-4 p-3 hover:border-[#00f2ff]/30 transition-all cursor-pointer group"
+                        initial={{ opacity: 0, y: 16 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ delay: index * 0.03, duration: 0.3 }}
+                        onClick={() => navigate(`/preview/${clip.id}`, { state: { clip } })}
+                      >
+                        {/* Thumbnail — fixed size */}
+                        <div className="w-40 h-24 flex-shrink-0 rounded-xl overflow-hidden relative bg-[#0d0d14]">
+                          <img
+                            src={clip.thumbnail}
+                            alt={clip.title}
+                            className="w-full h-full object-cover"
+                            onError={(e) => {
+                              e.target.style.display = "none"
+                              e.target.parentNode.style.background = "linear-gradient(135deg, #1a1a2e, #0a0a0f)"
+                            }}
+                          />
+                          <div className="absolute bottom-1 right-1 bg-black/70 text-[10px] font-mono px-1.5 py-0.5 rounded text-white">
+                            {formatDuration(clip.duration)}
+                          </div>
+                        </div>
+
+                        {/* Info */}
+                        <div className="flex-1 min-w-0">
+                          <h4 className="text-sm font-semibold text-white line-clamp-2 group-hover:text-[#00f2ff] transition-colors">
+                            {clip.title}
+                          </h4>
+                          <p className="text-xs text-slate-500 mt-1 truncate">{clip.channel}</p>
+                          <div className="flex items-center gap-3 mt-2 flex-wrap">
+                            <span className="text-[10px] text-slate-600">{formatViews(clip.views)}</span>
+                            {clip.definition === "hd" && (
+                              <span className="text-[10px] font-bold text-[#00f2ff] border border-[#00f2ff]/30 px-1.5 py-0.5 rounded">
+                                HD
+                              </span>
+                            )}
+                            <PlatformBadge platform={clip.platform} />
+                          </div>
+                        </div>
+
+                        {/* Actions */}
+                        <div className="flex flex-col items-center gap-2 flex-shrink-0 pr-2">
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              toggleSaveClip(clip)
+                            }}
+                            title={isSaved(clip.id) ? "Remove from saved clips" : "Save clip"}
+                            className={`text-sm transition-colors outline-none focus:outline-none focus:ring-0 ${
+                              isSaved(clip.id)
+                                ? "fa-solid fa-bookmark text-[#00f2ff]"
+                                : "fa-regular fa-bookmark text-slate-500 hover:text-[#00f2ff]"
+                            }`}
+                          />
+                        </div>
+                      </motion.div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           </div>
         </main>
+        <BottomNav />
       </div>
     </PageTransition>
   )
