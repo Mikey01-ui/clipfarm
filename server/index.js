@@ -10,7 +10,6 @@ import { fileURLToPath } from "url"
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 import { createClient } from "@supabase/supabase-js"
-import Groq from "groq-sdk"
 import nodemailer from "nodemailer"
 import { createRequire } from "module"
 const require = createRequire(import.meta.url)
@@ -438,6 +437,27 @@ app.get("/api/download/:id", requireAuth, (req, res) => {
   req.on("close", () => ytdlp.kill("SIGTERM"))
 })
 
+// ── Groq API (direct HTTP, no groq-sdk) ───────────────────
+
+async function groqChat(messages, options = {}) {
+  const { data } = await axios.post(
+    "https://api.groq.com/openai/v1/chat/completions",
+    {
+      model: options.model || "llama-3.3-70b-versatile",
+      messages,
+      temperature: options.temperature ?? 0.7,
+      max_tokens: options.max_tokens ?? 800
+    },
+    {
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${process.env.GROQ_API_KEY}`
+      }
+    }
+  )
+  return data.choices[0]?.message?.content?.trim() || ""
+}
+
 // ── AI Plan (Groq) ─────────────────────────────────────────
 
 app.post("/api/ai/plan", requireAuth, async (req, res) => {
@@ -453,8 +473,6 @@ app.post("/api/ai/plan", requireAuth, async (req, res) => {
       details: "GROQ_API_KEY not configured. Add your Groq API key to server/.env"
     })
   }
-
-  const groq = new Groq({ apiKey: process.env.GROQ_API_KEY })
 
   const tagContext = tags?.length > 0
     ? `Style tags selected: ${tags.join(", ")}.`
@@ -507,17 +525,13 @@ If asking questions: {"questions": ["...", "..."]}
 If giving plan: {"plan": {"clips": [...], "audio": [...]}}`
 
   try {
-    const completion = await groq.chat.completions.create({
-      model: "llama-3.3-70b-versatile",
-      messages: [
+    let raw = await groqChat(
+      [
         { role: "system", content: systemPrompt },
         { role: "user", content: firstPrompt }
       ],
-      temperature: 0.6,
-      max_tokens: 800
-    })
-
-    let raw = completion.choices[0]?.message?.content?.trim() || ""
+      { temperature: 0.6 }
+    )
     const jsonMatch = raw.match(/```(?:json)?\s*([\s\S]*?)```/)
     if (jsonMatch) raw = jsonMatch[1].trim()
 
@@ -564,8 +578,6 @@ app.post("/api/ai/chat", requireAuth, async (req, res) => {
       details: "GROQ_API_KEY not configured"
     })
   }
-
-  const groq = new Groq({ apiKey: process.env.GROQ_API_KEY })
 
   const systemPrompt = `You are ClipAI, an expert AI assistant inside clipfarm.ai — a video discovery platform for video editors.
 
@@ -627,17 +639,10 @@ SEARCH QUERY RULES — VERY IMPORTANT:
 - Never add text outside the JSON`
 
   try {
-    const completion = await groq.chat.completions.create({
-      model: "llama-3.3-70b-versatile",
-      messages: [
-        { role: "system", content: systemPrompt },
-        ...history
-      ],
-      temperature: 0.7,
-      max_tokens: 800
-    })
-
-    let raw = completion.choices[0]?.message?.content?.trim() || ""
+    let raw = await groqChat(
+      [{ role: "system", content: systemPrompt }, ...history],
+      { temperature: 0.7 }
+    )
     const jsonMatch = raw.match(/```(?:json)?\s*([\s\S]*?)```/)
     if (jsonMatch) raw = jsonMatch[1].trim()
     const cleaned = raw.replace(/```json/g, "").replace(/```/g, "").trim()
