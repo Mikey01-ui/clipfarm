@@ -12,12 +12,3 @@ services:
     # Optional: mount YouTube cookies for age-restricted content
     # volumes:
     #   - /etc/secrets/yt-dlp-cookies.txt:/etc/secrets/yt-dlp-cookies.txt:ro
-
-  ngrok:
-    image: ngrok/ngrok:latest
-    container_name: clipfarm-ngrok
-    restart: unless-stopped
-    network_mode: host
-    command: http 2016
-    env_file:
-      - ./server/.env
