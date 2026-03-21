@@ -1,11 +1,11 @@
 # Clip Farm Backend – Docker Deployment
 
-Runs the Clip Farm backend on **host port 2016** (internal container port 3001).
+Runs the Clip Farm backend on **host port 2016** and an ngrok tunnel (keeps running in background).
 
 ## Prerequisites
 
 - Docker and Docker Compose installed
-- `server/.env` created from `server/.env.example` with your Supabase, Vimeo, and SMTP credentials
+- `server/.env` created from `server/.env.example` (add `NGROK_AUTHTOKEN` for the tunnel – get it at ngrok.com)
 
 ## Quick Start
 
