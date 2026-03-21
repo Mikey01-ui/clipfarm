@@ -13,12 +13,9 @@ services:
     # volumes:
     #   - /etc/secrets/yt-dlp-cookies.txt:/etc/secrets/yt-dlp-cookies.txt:ro
 
-  ngrok:
-    image: ngrok/ngrok:latest
-    container_name: clipfarm-ngrok
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: clipfarm-cloudflared
     restart: unless-stopped
     network_mode: host
-    command: http 2016 --inspect-addr=false
-    volumes:
-      # Uses your existing ngrok config (from when you ran ngrok before)
-      - ~/.config/ngrok:/home/ngrok/.config/ngrok:ro
+    command: tunnel --url http://localhost:2016

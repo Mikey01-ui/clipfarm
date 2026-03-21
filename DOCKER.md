@@ -1,11 +1,11 @@
 # Clip Farm Backend – Docker Deployment
 
-Runs the Clip Farm backend on **host port 2016** and ngrok tunnel (uses your existing ngrok config, both in Docker).
+Runs the Clip Farm backend on **host port 2016** and Cloudflare tunnel (no signup, both in Docker).
 
 ## Prerequisites
 
 - Docker and Docker Compose installed
-- `server/.env` with your Supabase, Vimeo, SMTP credentials
+- `server/.env` with your credentials. Ngrok uses `~/.config/ngrok` (from when you ran ngrok before).
 
 ## Quick Start
 
