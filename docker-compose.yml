@@ -18,7 +18,7 @@ services:
     container_name: clipfarm-ngrok
     restart: unless-stopped
     network_mode: host
-    command: http 2016
+    command: http 2016 --inspect-addr=false
     volumes:
       # Uses your existing ngrok config (from when you ran ngrok before)
       - ~/.config/ngrok:/home/ngrok/.config/ngrok:ro
