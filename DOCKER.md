@@ -1,6 +1,6 @@
 # Clip Farm Backend – Docker Deployment
 
-Runs the Clip Farm backend on **host port 2016** and Cloudflare tunnel (no signup, both in Docker).
+Runs the Clip Farm backend on **host port 2016** and ngrok tunnel (uses your existing ngrok config, both in Docker).
 
 ## Prerequisites
 
