@@ -13,11 +13,9 @@ services:
     # volumes:
     #   - /etc/secrets/yt-dlp-cookies.txt:/etc/secrets/yt-dlp-cookies.txt:ro
 
-  ngrok:
-    image: ngrok/ngrok:latest
-    container_name: clipfarm-ngrok
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: clipfarm-cloudflared
     restart: unless-stopped
     network_mode: host
-    command: http 2016
-    env_file:
-      - ./server/.env
+    command: tunnel --url http://localhost:2016
