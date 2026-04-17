@@ -65,7 +65,7 @@ const RequestAccess = () => {
     // 3. Notify admin (fire-and-forget — don't block the UI on this)
     fetch(`${import.meta.env.VITE_API_URL}/api/notify-admin`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", "ngrok-skip-browser-warning": "true" },
       body: JSON.stringify({
         name: formData.name,
         email: formData.email,

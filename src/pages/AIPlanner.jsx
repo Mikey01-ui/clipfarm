@@ -383,6 +383,7 @@ const AIPlanner = () => {
         headers: {
           Authorization: `Bearer ${session?.access_token}`,
           "Content-Type": "application/json",
+          "ngrok-skip-browser-warning": "true",
         },
         body: JSON.stringify({
           chatId: activeChatId,
