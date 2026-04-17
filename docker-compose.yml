@@ -1,0 +1,21 @@
+services:
+  clipfarm:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    container_name: clipfarm-backend
+    restart: unless-stopped
+    ports:
+      - "2016:3001"
+    env_file:
+      - ./server/.env
+    # Optional: mount YouTube cookies for age-restricted content
+    # volumes:
+    #   - /etc/secrets/yt-dlp-cookies.txt:/etc/secrets/yt-dlp-cookies.txt:ro
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: clipfarm-cloudflared
+    restart: unless-stopped
+    network_mode: host
+    command: tunnel --url http://localhost:2016
