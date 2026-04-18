@@ -1,0 +1,396 @@
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;700;800;900&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --color-bg: #0a0a0f;
+    --color-surface: #16161d;
+    --color-primary: #00f2ff;
+    --color-secondary: #7C3AED;
+    --color-border: rgba(255, 255, 255, 0.08);
+    --color-muted: #8a8a98;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    font-family: 'Outfit', sans-serif;
+    background-color: #0a0a0f;
+    color: white;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: #0a0a0f; }
+  ::-webkit-scrollbar-thumb { background: #2a2a33; border-radius: 10px; }
+  ::-webkit-scrollbar-thumb:hover { background: #3a3a45; }
+}
+
+@layer utilities {
+  .glass-panel {
+    background: rgba(22, 22, 29, 0.7);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  .glass-input {
+    background: rgba(10, 10, 15, 0.5);
+    border: 1px solid rgba(0, 242, 255, 0.1);
+    transition: all 0.3s ease;
+  }
+  .glass-input:focus {
+    border-color: #00f2ff;
+    box-shadow: 0 0 15px rgba(0, 242, 255, 0.1);
+    outline: none;
+  }
+
+  @keyframes pulse-cyan {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.7; transform: scale(1.05); }
+  }
+  .animate-pulse-cyan {
+    animation: pulse-cyan 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  }
+
+  .grid-bg {
+    background-image:
+      linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+  }
+
+  .cyan-glow {
+    box-shadow: 0 0 20px rgba(0, 242, 255, 0.25);
+  }
+
+  .scrollbar-hide {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  .scrollbar-hide::-webkit-scrollbar {
+    display: none;
+  }
+
+  .glow-blob {
+    position: absolute;
+    width: 500px;
+    height: 500px;
+    background: radial-gradient(circle, rgba(0, 242, 255, 0.15) 0%, rgba(0, 242, 255, 0) 70%);
+    filter: blur(60px);
+    z-index: 0;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+  }
+
+  .video-overlay {
+    background: linear-gradient(0deg, rgba(10, 10, 15, 0.9) 0%, rgba(10, 10, 15, 0) 100%);
+  }
+
+  .card-gradient-overlay {
+    background: linear-gradient(0deg, rgba(10, 10, 15, 0.8) 0%, rgba(10, 10, 15, 0) 50%);
+  }
+
+  .player-gradient {
+    background: linear-gradient(135deg, #451a03 0%, #020617 100%);
+  }
+
+  @keyframes pulse-ring {
+    0%   { box-shadow: 0 0 0 0   rgba(0, 242, 255, 0.4); }
+    70%  { box-shadow: 0 0 0 20px rgba(0, 242, 255, 0);   }
+    100% { box-shadow: 0 0 0 0   rgba(0, 242, 255, 0);    }
+  }
+  .pulse-ring {
+    animation: pulse-ring 2s cubic-bezier(0.455, 0.03, 0.515, 0.955) infinite;
+  }
+
+  .custom-scrollbar::-webkit-scrollbar {
+    width: 4px;
+  }
+  .custom-scrollbar::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .custom-scrollbar::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 10px;
+  }
+
+  @keyframes typing-bounce {
+    0%, 80%, 100% { transform: scale(0); }
+    40% { transform: scale(1); }
+  }
+  .typing-dot {
+    animation: typing-bounce 1.4s infinite ease-in-out both;
+  }
+  .typing-dot:nth-child(1) { animation-delay: -0.32s; }
+  .typing-dot:nth-child(2) { animation-delay: -0.16s; }
+
+  .pb-safe {
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+
+  .l2-page {
+    background:
+      radial-gradient(circle at 18% 16%, rgba(56, 189, 248, 0.14), transparent 28%),
+      radial-gradient(circle at 84% 20%, rgba(245, 158, 11, 0.08), transparent 26%),
+      radial-gradient(circle at 52% 88%, rgba(59, 130, 246, 0.07), transparent 30%),
+      #050810;
+  }
+
+  .l2-grid-overlay {
+    background-image:
+      linear-gradient(to right, rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+    background-size: 44px 44px;
+    opacity: 0.26;
+  }
+
+  .l2-orb-a {
+    background: radial-gradient(circle, rgba(51, 204, 255, 0.3) 0%, rgba(51, 204, 255, 0) 72%);
+    filter: blur(24px);
+  }
+
+  .l2-orb-b {
+    background: radial-gradient(circle, rgba(255, 191, 79, 0.2) 0%, rgba(255, 191, 79, 0) 72%);
+    filter: blur(26px);
+  }
+
+  .l2-query-reveal {
+    width: 0%;
+    will-change: width;
+  }
+
+  .l2-story-caption,
+  .l2-story-outro,
+  .l2-story-tile,
+  .l2-ai-caption,
+  .l2-ai-rec-card,
+  .l2-ai-preview-panel,
+  .l2-flow-node,
+  .l2-flow-card,
+  .l2-feature-card {
+    will-change: transform, opacity;
+  }
+
+  .l2-ai-cursor {
+    font-size: 16px;
+  }
+
+  .l2-ai-panel {
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+
+  .l2-ai-play-ring {
+    box-shadow: 0 0 0 0 rgba(90, 229, 255, 0.5);
+  }
+
+  .l2-ai-preview-gap {
+    height: 0;
+    overflow: hidden;
+  }
+
+  .l2-ai-download-shell {
+    height: 0;
+    overflow: hidden;
+  }
+
+  .l2-workflow-chapter {
+    height: 230vh;
+  }
+
+  .l2-workflow-stage {
+    position: sticky;
+    top: 0;
+  }
+
+  .l2-feature-chapter {
+    height: 230vh;
+  }
+
+  .l2-feature-stage {
+    position: sticky;
+    top: 0;
+  }
+
+  .l2-cta-chapter {
+    height: 190vh;
+  }
+
+  .l2-cta-stage {
+    position: sticky;
+    top: 0;
+  }
+
+  @media (max-width: 1023px) {
+    .l2-hero-layout {
+      padding-top: 4.5rem;
+      padding-bottom: 4.5rem;
+    }
+
+    .l2-hero-shell {
+      min-height: 100svh;
+    }
+
+    .l2-hero-kicker {
+      padding-inline: 0.85rem;
+    }
+
+    .l2-ai-panel {
+      margin-top: 1rem;
+      padding: 1rem;
+    }
+
+    .l2-ai-preview-panel {
+      padding: 0.75rem;
+    }
+
+    .l2-ai-download-dock {
+      margin-top: 0.75rem;
+    }
+
+    .l2-ai-download-btn {
+      width: 100%;
+    }
+
+    .l2-ai-download-btn {
+      margin-top: 0.25rem;
+    }
+
+    .l2-story-section {
+      height: auto;
+    }
+
+    .l2-story-stage {
+      position: relative;
+      min-height: auto;
+    }
+
+    .l2-story-caption {
+      opacity: 1 !important;
+      transform: none !important;
+    }
+
+    .l2-query-reveal {
+      width: 100%;
+    }
+
+    .l2-story-outro {
+      opacity: 1 !important;
+      transform: none !important;
+    }
+
+    .l2-ai-story-section {
+      height: auto;
+    }
+
+    .l2-ai-story-stage {
+      position: relative;
+      min-height: auto;
+    }
+
+    .l2-ai-caption,
+    .l2-ai-rec-card,
+    .l2-ai-preview-panel,
+    .l2-ai-cursor {
+      opacity: 1 !important;
+      transform: none !important;
+    }
+
+    .l2-ai-cursor {
+      display: none;
+    }
+
+    .l2-workflow-chapter {
+      height: auto;
+    }
+
+    .l2-workflow-stage {
+      position: relative;
+      min-height: auto;
+    }
+
+    .l2-feature-chapter {
+      height: auto;
+    }
+
+    .l2-feature-stage {
+      position: relative;
+      min-height: auto;
+    }
+
+    .l2-cta-chapter {
+      height: auto;
+    }
+
+    .l2-cta-stage {
+      position: relative;
+      min-height: auto;
+    }
+
+    .l2-cta-section {
+      padding-top: 3rem;
+      padding-bottom: 3rem;
+    }
+
+    .l2-cta-card {
+      padding: 2rem 1.25rem;
+    }
+
+    .l2-cta-title {
+      font-size: 2rem;
+      line-height: 1.05;
+    }
+
+    .l2-cta-card,
+    .l2-cta-pill,
+    .l2-cta-title,
+    .l2-cta-copy,
+    .l2-cta-actions > * {
+      opacity: 1 !important;
+      transform: none !important;
+    }
+
+    .l2-workflow-section,
+    .l2-feature-section {
+      padding-top: 3rem;
+      padding-bottom: 3rem;
+    }
+
+    .l2-workflow-header,
+    .l2-feature-header {
+      margin-bottom: 1.75rem;
+    }
+
+    .l2-flow-card,
+    .l2-feature-card {
+      padding: 1.1rem;
+    }
+
+    .l2-flow-card h3,
+    .l2-feature-card h3 {
+      font-size: 1.1rem;
+      line-height: 1.15;
+    }
+
+    .l2-cta-section {
+      padding-top: 3rem;
+      padding-bottom: 3rem;
+    }
+
+    .l2-cta-card {
+      padding: 2rem 1.25rem;
+    }
+
+    .l2-cta-title {
+      font-size: 2rem;
+      line-height: 1.05;
+    }
+  }
+}

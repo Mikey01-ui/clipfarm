@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: clipfarm-api
+    runtime: node
+    rootDir: server
+    buildCommand: pip3 install yt-dlp && npm install
+    startCommand: node index.js
+    envVars:
+      - key: PORT
+        value: 3001
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_KEY
+        sync: false
+      - key: VIMEO_ACCESS_TOKEN
+        sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: FRONTEND_URL
+        sync: false
