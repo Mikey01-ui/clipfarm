@@ -36,6 +36,7 @@ const AppRoutes = () => {
           <Route path="/" element={<Landing />} />
           <Route path="/login" element={<Login />} />
           <Route path="/request-access" element={<RequestAccess />} />
+          <Route path="/test-intro" element={<IntroAnimation onComplete={() => console.log('Animation complete')} />} />
 
         {/* Protected routes */}
         <Route path="/dashboard" element={
